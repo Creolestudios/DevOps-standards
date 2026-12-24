@@ -45,8 +45,14 @@ For pnpm 10+, allow the package postinstall script so the Git hooks and generate
 Then install with:
 
 ```bash
-pnpm add cs-devtest -D
+pnpm add cs-devtest -D       # single package
+pnpm add -w cs-devtest -D    # pnpm workspace / monorepo (run at the repo root)
 ```
+
+In a pnpm repo, use only `pnpm` — don't run `npm i` there. npm rewrites
+`node_modules` with its own dependency versions (for example ESLint 10) and
+creates a `package-lock.json` next to `pnpm-lock.yaml`. The SonarQube scanner
+ships with `cs-devtest`, so nothing else needs to be installed for it.
 
 If the postinstall script does not run, initialize manually:
 
@@ -68,8 +74,8 @@ npx cs-devtest sync
 For pnpm projects, use:
 
 ```bash
-pnpm add cs-devtest -D
-pnpm dlx cs-devtest sync
+pnpm add cs-devtest@latest -D      # add -w in a pnpm workspace
+pnpm exec cs-devtest sync
 ```
 
 `sync` is blazing fast. It refreshes your local environment, sets up `.husky/` hooks, and regenerates `scripts/run-ci-checks.sh` automatically.
@@ -184,6 +190,38 @@ If your existing GCP account goes down and you need to deploy this entire DevSec
    ```
 
 Once completed, Terraform will output the public IP and URLs to access SonarQube, DefectDojo, and Wazuh!
+
+---
+
+## 🏠 Local / On-Premises Hosting
+
+Prefer to host the DevSecOps stack on a machine you own at the office instead of
+on GCP? This branch (`local-onprem-setup`) adds a **local-machine alternative**
+to the Terraform/GCP deployment above. It provisions the same tools — SonarQube,
+DefectDojo, and Wazuh SIEM — directly on an Ubuntu 24.04 machine via a bash
+bootstrap and Docker Compose, with the service ports locked down to your LAN via
+`ufw`. Grafana Cloud stays as-is (SaaS).
+
+The GCP path (`terraform/`) is unchanged and both approaches coexist — pick
+whichever fits where you want to host.
+
+The on-prem stack runs a small **credential broker** (port `8900`) that holds the
+SonarQube admin token and DefectDojo API key server-side. Consuming repos
+therefore store **zero** cs-devtest DevSecOps secrets — the six
+`SONAR_*`/`DEFECTDOJO_*` GitHub Secrets are no longer needed; CI only needs the
+non-secret `CS_DEVTEST_BROKER_URL` variable and a self-hosted LAN runner. See
+[`onprem/broker/README.md`](./onprem/broker/README.md) for the broker itself.
+
+👉 Full step-by-step runbook: [`onprem/LOCAL_SETUP.md`](./onprem/LOCAL_SETUP.md)
+
+```bash
+sudo git clone -b local-onprem-setup https://github.com/Creolestudios/DevOps-standards.git /opt/devsecops
+cd /opt/devsecops
+sudo bash onprem/gen-env.sh      # random secrets + this machine's subnet/IP
+sudo nano onprem/.env            # review LAN_CIDRS (add Wi-Fi/VPN subnets)
+sudo bash onprem/firewall.sh
+sudo bash onprem/setup.sh
+```
 
 ---
 

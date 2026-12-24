@@ -1,10 +1,10 @@
 {
   "name": "cs-devtest",
-  "version": "1.2.10",
+  "version": "1.4.1",
   "description": "Automatic Husky + Gitleaks + SonarQube setup for any JS/TS project",
   "main": "bin/index.js",
   "bin": {
-    "cs-devtest": "./bin/index.js"
+    "cs-devtest": "bin/index.js"
   },
   "keywords": [
     "husky",

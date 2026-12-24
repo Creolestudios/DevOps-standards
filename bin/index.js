@@ -210,7 +210,7 @@ if (isPostInstall) {
       await setupESLintConfig();
       await setupSonarProperties();
       
-      // Setup CI script and Workflows
+      // Pre-push CI script + GitHub Actions security pipeline (.github/).
       await setupCIScript(projectRoot);
       await setupCIWorkflow(gitRoot);
       

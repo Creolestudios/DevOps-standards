@@ -1,0 +1,69 @@
+# ==============================================================================
+# On-Premises DevSecOps Stack — SonarQube
+# ==============================================================================
+# This compose file defines SonarQube, mirroring section 5 of the GCP VM
+# startup-script in terraform/main.tf (image, port, named volumes, restart
+# policy and the shared devsecops-net network).
+#
+# DefectDojo is NOT defined here on purpose. On the GCP build (section 6 of
+# terraform/main.tf) DefectDojo is deployed from its OWN official compose file:
+# the startup-script git-clones github.com/DefectDojo/django-DefectDojo and runs
+# `docker compose up -d` inside that checkout. We keep that approach on-prem:
+# setup.sh clones the repo into onprem/django-DefectDojo, writes its .env from
+# onprem/.env, and adds onprem/defectdojo.override.yml (admin password + the
+# `defectdojo` alias on devsecops-net). See onprem/LOCAL_SETUP.md for details.
+# ------------------------------------------------------------------------------
+
+services:
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    restart: always
+    ports:
+      - "9000:9000"
+    networks:
+      - devsecops-net
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+
+  # ----------------------------------------------------------------------------
+  # Credential broker — holds the SonarQube admin token + DefectDojo API key
+  # server-side so clients store no privileged secrets. See broker/README.md.
+  #
+  # The `broker` profile keeps this OUT of the generic `docker compose up -d`
+  # (section 5 of setup.sh), which starts SonarQube before the admin password
+  # exists. setup.sh starts it explicitly AFTER the bootstrap:
+  #   docker compose --profile broker up -d broker
+  # Ports 8900/9000 are confined to the LAN by the DOCKER-USER rules in
+  # onprem/docker-user-rules.sh (re-applied at boot), NOT by these publish lines.
+  # The broker reaches SonarQube at sonarqube:9000 and DefectDojo at
+  # defectdojo:8080, both on devsecops-net.
+  # ----------------------------------------------------------------------------
+  broker:
+    build: ./broker
+    container_name: cs-devtest-broker
+    restart: always
+    ports:
+      - "8900:8900"
+    networks:
+      - devsecops-net
+    env_file:
+      - path: ./.env
+        required: true
+    depends_on:
+      - sonarqube
+    profiles:
+      - broker
+
+volumes:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+
+networks:
+  # Created by setup.sh (`docker network create devsecops-net`) so SonarQube and
+  # other tools share one network, matching the GCP `--net devsecops-net` flag.
+  devsecops-net:
+    external: true
