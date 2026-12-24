@@ -10,13 +10,26 @@
 #   log in.
 # - nginx: joins devsecops-net under the alias `defectdojo`, so the broker
 #   reaches it at http://defectdojo:8080 without going through the host.
+# - restart: upstream sets no restart policy, so without this DefectDojo stays
+#   down after a reboot. The initializer is a one-shot job and is left alone.
 # ------------------------------------------------------------------------------
 services:
   initializer:
     environment:
       DD_ADMIN_PASSWORD: "${DD_ADMIN_PASSWORD:?DD_ADMIN_PASSWORD must be set}"
       DD_ADMIN_MAIL: "${DD_ADMIN_MAIL:-admin@defectdojo.local}"
+  uwsgi:
+    restart: unless-stopped
+  celerybeat:
+    restart: unless-stopped
+  celeryworker:
+    restart: unless-stopped
+  postgres:
+    restart: unless-stopped
+  valkey:
+    restart: unless-stopped
   nginx:
+    restart: unless-stopped
     networks:
       default: {}
       devsecops-net:
